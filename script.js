@@ -2,8 +2,15 @@ const RANDOM_QUOTE_API_URL = 'https://motivational-spark-api.vercel.app/api/quot
 const quoteDisplayElement = document.getElementById('quoteDisplay')
 const quoteInputElement = document.getElementById('quoteInput')
 const timerElement = document.getElementById('timer')
+const timeStatElement = document.getElementById('time')
+const wpmElement = document.getElementById('wpm')
+const accuracyElement = document.getElementById('accuracy')
+const GAME_DURATION_SECONDS = 60
+const TARGET_QUOTES = 10
 
 quoteInputElement.addEventListener('input', () => {
+    if (gameEnded) return
+
     const arrayQuote = quoteDisplayElement.querySelectorAll('span')
     const arrayValue = quoteInputElement.value.split('')
 
@@ -23,7 +30,7 @@ quoteInputElement.addEventListener('input', () => {
             correct = false
         }
     })
-    if (correct) renderNewQuote()
+    if (correct) handleQuoteCompleted()
 })
 
 function getRandomQuote() {
@@ -41,12 +48,78 @@ async function renderNewQuote() {
         quoteDisplayElement.appendChild(characterSpan)
     })
     quoteInputElement.value = null
-    startTimer()
-
+    quoteInputElement.disabled = false
+    quoteInputElement.focus()
+    quoteStartTime = new Date()
 }
 
 let startTime
 let timerIntervalId
+let gameEnded = false
+let quoteStartTime
+let completedQuotes = 0
+let totalWpm = 0
+let totalTypedChars = 0
+let totalCorrectChars = 0
+
+function getWordCount(text) {
+    return text.trim().split(/\s+/).filter(Boolean).length
+}
+
+function getCorrectCharsCount() {
+    return quoteDisplayElement.querySelectorAll('span.correct').length
+}
+
+function updateStatsDisplay(elapsedTime) {
+    const safeElapsed = Math.max(1, elapsedTime)
+    const averageWpm = completedQuotes > 0 ? totalWpm / completedQuotes : 0
+    const accuracy = totalTypedChars > 0 ? (totalCorrectChars / totalTypedChars) * 100 : 0
+
+    timeStatElement.innerText = String(Math.min(safeElapsed, GAME_DURATION_SECONDS))
+    wpmElement.innerText = averageWpm.toFixed(1)
+    accuracyElement.innerText = accuracy.toFixed(1)
+}
+
+function handleQuoteCompleted() {
+    const quoteText = quoteDisplayElement.innerText
+    const quoteWords = getWordCount(quoteText)
+    const secondsForQuote = Math.max(1, Math.floor((new Date() - quoteStartTime) / 1000))
+    const quoteWpm = quoteWords / (secondsForQuote / 60)
+
+    completedQuotes += 1
+    totalWpm += quoteWpm
+    totalTypedChars += quoteInputElement.value.length
+    totalCorrectChars += quoteText.length
+
+    updateStatsDisplay(getTimerTime())
+
+    if (completedQuotes >= TARGET_QUOTES) {
+        endGame('target-completed', false)
+        return
+    }
+
+    renderNewQuote()
+}
+
+function endGame(reason, includeCurrentQuoteStats = true) {
+    if (gameEnded) return
+
+    gameEnded = true
+    clearInterval(timerIntervalId)
+    quoteInputElement.disabled = true
+    if (includeCurrentQuoteStats) {
+        totalTypedChars += quoteInputElement.value.length
+        totalCorrectChars += getCorrectCharsCount()
+    }
+    updateStatsDisplay(getTimerTime())
+
+    if (reason === 'target-completed') {
+        timerElement.innerText = 'Completed 10 quotes'
+        return
+    }
+
+    timerElement.innerText = 'Time: 60'
+}
 
 function startTimer() {
     timerElement.innerText = 'Time: 0'
@@ -54,12 +127,12 @@ function startTimer() {
     clearInterval(timerIntervalId)
     timerIntervalId = setInterval(() => {
         const elapsedTime = getTimerTime()
-        if (elapsedTime >= 60) {
-            timerElement.innerText = 'Time: 60'
-            clearInterval(timerIntervalId)
+        if (elapsedTime >= GAME_DURATION_SECONDS) {
+            endGame('timeout')
             return
         }
         timerElement.innerText = 'Time: ' + elapsedTime
+        updateStatsDisplay(elapsedTime)
     }, 1000)
 }
 
@@ -67,4 +140,16 @@ function getTimerTime() {
     return Math.floor((new Date() - startTime) / 1000)
 }
 
-renderNewQuote()
+async function startGame() {
+    gameEnded = false
+    completedQuotes = 0
+    totalWpm = 0
+    totalTypedChars = 0
+    totalCorrectChars = 0
+    quoteStartTime = null
+    updateStatsDisplay(0)
+    startTimer()
+    await renderNewQuote()
+}
+
+startGame()
