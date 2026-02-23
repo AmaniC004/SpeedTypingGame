@@ -2,6 +2,7 @@ const RANDOM_QUOTE_API_URL = 'https://motivational-spark-api.vercel.app/api/quot
 const quoteDisplayElement = document.getElementById('quoteDisplay')
 const quoteInputElement = document.getElementById('quoteInput')
 const timerElement = document.getElementById('timer')
+const startButtonElement = document.getElementById('startButton')
 const timeStatElement = document.getElementById('time')
 const wpmElement = document.getElementById('wpm')
 const accuracyElement = document.getElementById('accuracy')
@@ -9,7 +10,7 @@ const GAME_DURATION_SECONDS = 60
 const TARGET_QUOTES = 10
 
 quoteInputElement.addEventListener('input', () => {
-    if (gameEnded) return
+    if (!gameActive || gameEnded) return
 
     const arrayQuote = quoteDisplayElement.querySelectorAll('span')
     const arrayValue = quoteInputElement.value.split('')
@@ -56,6 +57,7 @@ async function renderNewQuote() {
 let startTime
 let timerIntervalId
 let gameEnded = false
+let gameActive = false
 let quoteStartTime
 let completedQuotes = 0
 let totalWpm = 0
@@ -71,7 +73,7 @@ function getCorrectCharsCount() {
 }
 
 function updateStatsDisplay(elapsedTime) {
-    const safeElapsed = Math.max(1, elapsedTime)
+    const safeElapsed = Math.max(0, elapsedTime)
     const averageWpm = completedQuotes > 0 ? totalWpm / completedQuotes : 0
     const accuracy = totalTypedChars > 0 ? (totalCorrectChars / totalTypedChars) * 100 : 0
 
@@ -105,8 +107,11 @@ function endGame(reason, includeCurrentQuoteStats = true) {
     if (gameEnded) return
 
     gameEnded = true
+    gameActive = false
     clearInterval(timerIntervalId)
     quoteInputElement.disabled = true
+    startButtonElement.disabled = false
+    startButtonElement.innerText = 'Play Again'
     if (includeCurrentQuoteStats) {
         totalTypedChars += quoteInputElement.value.length
         totalCorrectChars += getCorrectCharsCount()
@@ -141,15 +146,41 @@ function getTimerTime() {
 }
 
 async function startGame() {
+    gameActive = true
     gameEnded = false
     completedQuotes = 0
     totalWpm = 0
     totalTypedChars = 0
     totalCorrectChars = 0
     quoteStartTime = null
+    startButtonElement.disabled = true
+    startButtonElement.innerText = 'Game Running'
     updateStatsDisplay(0)
     startTimer()
     await renderNewQuote()
 }
 
-startGame()
+function setInitialState() {
+    clearInterval(timerIntervalId)
+    gameActive = false
+    gameEnded = false
+    completedQuotes = 0
+    totalWpm = 0
+    totalTypedChars = 0
+    totalCorrectChars = 0
+    quoteStartTime = null
+    quoteDisplayElement.innerText = 'Press Start Game to begin typing.'
+    quoteInputElement.value = ''
+    quoteInputElement.disabled = true
+    timerElement.innerText = 'Press Start to begin'
+    startButtonElement.disabled = false
+    startButtonElement.innerText = 'Start Game'
+    updateStatsDisplay(0)
+}
+
+startButtonElement.addEventListener('click', () => {
+    if (gameActive) return
+    startGame()
+})
+
+setInitialState()
