@@ -46,13 +46,21 @@ async function renderNewQuote() {
 }
 
 let startTime
+let timerIntervalId
 
 function startTimer() {
     timerElement.innerText = 'Time: 0'
-    setInterval(() => {
-        timerElement.innerText = 'Time: ' + getTimerTime()
-    }, 1000)
     startTime = new Date()
+    clearInterval(timerIntervalId)
+    timerIntervalId = setInterval(() => {
+        const elapsedTime = getTimerTime()
+        if (elapsedTime >= 60) {
+            timerElement.innerText = 'Time: 60'
+            clearInterval(timerIntervalId)
+            return
+        }
+        timerElement.innerText = 'Time: ' + elapsedTime
+    }, 1000)
 }
 
 function getTimerTime() {
